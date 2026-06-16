@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Word</string>
+    <string name="service_description">Detects screen taps and text input for prank features.</string>
+    <string name="status_disabled">Service: OFF</string>
+    <string name="status_enabled">Service: ON</string>
+    <string name="enable_button">Enable Click Listener</string>
+    <string name="instructions">Tap the button above, then enable\n\"Word\" in Accessibility settings.\n\nEvery left-click on screen will play a surprise.</string>
+    <string name="secret_menu_title">Secret Menu</string>
+    <string name="secret_menu_desc">You found the hidden menu!\n\nThe rickroll is strong with this one.</string>
+</resources>

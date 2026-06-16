@@ -1,0 +1,23 @@
+# Android build output
+AndroidRickroll/build/
+AndroidRickroll/app/build/
+
+# Gradle cache
+AndroidRickroll/.gradle/
+
+# IDE files
+AndroidRickroll/.idea/
+
+# Local properties
+AndroidRickroll/local.properties
+
+# Python cache
+__pycache__/
+*.pyc
+
+# OS files
+Thumbs.db
+.DS_Store
+
+# Firebase config (contains API keys)
+AdminApp/firebase_config.json

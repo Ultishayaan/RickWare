@@ -1,0 +1,239 @@
+package com.rickroll.prank
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.ComponentName
+import android.content.Context
+import android.content.SharedPreferences
+import android.content.pm.PackageManager
+import android.os.Bundle
+import android.view.View
+import android.widget.Button
+import android.widget.EditText
+import android.widget.SeekBar
+import android.widget.Switch
+import android.widget.TextView
+
+class SecretMenuActivity : Activity() {
+
+    private lateinit var prefs: SharedPreferences
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        window.decorView.systemUiVisibility = (
+            View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+            or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+        )
+        window.statusBarColor = 0xFF1A1A2E.toInt()
+
+        setContentView(R.layout.activity_secret_menu)
+
+        prefs = getSharedPreferences("rickroll_prefs", Context.MODE_PRIVATE)
+
+        val rickrollToggle = findViewById<Switch>(R.id.rickrollToggle)
+        val textReplaceToggle = findViewById<Switch>(R.id.textReplaceToggle)
+        val rickrollManualToggle = findViewById<Switch>(R.id.rickrollManualToggle)
+        val textManualToggle = findViewById<Switch>(R.id.textManualToggle)
+        val maxVolumeToggle = findViewById<Switch>(R.id.maxVolumeToggle)
+        val statusText = findViewById<TextView>(R.id.statusText)
+        val textStatusText = findViewById<TextView>(R.id.textStatusText)
+        val rickrollDelayText = findViewById<TextView>(R.id.rickrollDelayText)
+        val textDelayText = findViewById<TextView>(R.id.textDelayText)
+        val audioChanceSeekbar = findViewById<SeekBar>(R.id.audioChanceSeekbar)
+        val audioChanceText = findViewById<TextView>(R.id.audioChanceText)
+        val videoChanceText = findViewById<TextView>(R.id.videoChanceText)
+        val textChanceSeekbar = findViewById<SeekBar>(R.id.textChanceSeekbar)
+        val textChanceText = findViewById<TextView>(R.id.textChanceText)
+        val countdownSeekbar = findViewById<SeekBar>(R.id.countdownSeekbar)
+        val countdownText = findViewById<TextView>(R.id.countdownText)
+        val customTextEntry = findViewById<EditText>(R.id.customTextEntry)
+        val saveTextButton = findViewById<Button>(R.id.saveTextButton)
+        val closeButton = findViewById<Button>(R.id.closeButton)
+
+        rickrollToggle.isChecked = prefs.getBoolean("rickroll_enabled", true)
+        textReplaceToggle.isChecked = prefs.getBoolean("text_replace_enabled", false)
+        rickrollManualToggle.isChecked = prefs.getBoolean("rickroll_manual_override", false)
+        textManualToggle.isChecked = prefs.getBoolean("text_manual_override", false)
+        maxVolumeToggle.isChecked = prefs.getBoolean("max_volume_enabled", true)
+        val audioChance = prefs.getInt("audio_chance", 500)
+        val textChance = prefs.getInt("text_chance", 250)
+        val countdownSeconds = prefs.getInt("countdown_seconds", 0)
+        val customText = prefs.getString("custom_replacement_text", "ABHISHEK SHAWARMA") ?: "ABHISHEK SHAWARMA"
+
+        audioChanceSeekbar.progress = audioChance
+        textChanceSeekbar.progress = textChance
+        countdownSeekbar.progress = countdownSeconds
+        customTextEntry.setText(customText)
+        updateChanceTexts(audioChanceText, videoChanceText, audioChance)
+        updateTextChanceText(textChanceText, textChance)
+        updateCountdownText(countdownText, countdownSeconds)
+        updateStatusText(statusText, rickrollToggle.isChecked)
+        updateTextStatusText(textStatusText, textReplaceToggle.isChecked)
+        updateDelayText(rickrollDelayText, "Sound", SOUND_DELAY_MS, rickrollManualToggle.isChecked)
+        updateDelayText(textDelayText, "Text", TEXT_DELAY_MS, textManualToggle.isChecked)
+
+        rickrollToggle.setOnCheckedChangeListener { _, isChecked ->
+            prefs.edit().putBoolean("rickroll_enabled", isChecked).apply()
+            updateStatusText(statusText, isChecked)
+        }
+
+        textReplaceToggle.setOnCheckedChangeListener { _, isChecked ->
+            prefs.edit().putBoolean("text_replace_enabled", isChecked).apply()
+            updateTextStatusText(textStatusText, isChecked)
+        }
+
+        rickrollManualToggle.setOnCheckedChangeListener { _, isChecked ->
+            prefs.edit().putBoolean("rickroll_manual_override", isChecked).apply()
+            updateDelayText(rickrollDelayText, "Sound", SOUND_DELAY_MS, isChecked)
+        }
+
+        textManualToggle.setOnCheckedChangeListener { _, isChecked ->
+            prefs.edit().putBoolean("text_manual_override", isChecked).apply()
+            updateDelayText(textDelayText, "Text", TEXT_DELAY_MS, isChecked)
+        }
+
+        maxVolumeToggle.setOnCheckedChangeListener { _, isChecked ->
+            prefs.edit().putBoolean("max_volume_enabled", isChecked).apply()
+        }
+
+        val lockdownToggle = findViewById<Switch>(R.id.lockdownToggle)
+        lockdownToggle.isChecked = prefs.getBoolean("lockdown_enabled", false)
+        lockdownToggle.setOnCheckedChangeListener { _, isChecked ->
+            if (isChecked) {
+                lockdownToggle.isChecked = false
+                AlertDialog.Builder(this)
+                    .setTitle("Enable Lockdown Mode?")
+                    .setMessage("This will hide the Word icon from your home screen and app library.\n\nTo unhide later:\n- Press F11 again, OR\n- Push lockdown OFF from admin panel, OR\n- Go to Settings > Apps > Word > Enable")
+                    .setPositiveButton("Enable") { _, _ ->
+                        lockdownToggle.isChecked = true
+                        prefs.edit().putBoolean("lockdown_enabled", true).apply()
+                        toggleLauncherIcon(true)
+                    }
+                    .setNegativeButton("Cancel", null)
+                    .show()
+            } else {
+                prefs.edit().putBoolean("lockdown_enabled", false).apply()
+                toggleLauncherIcon(false)
+            }
+        }
+
+        saveTextButton.setOnClickListener {
+            val newText = customTextEntry.text.toString().trim()
+            if (newText.isNotEmpty()) {
+                prefs.edit().putString("custom_replacement_text", newText).apply()
+            }
+        }
+
+        audioChanceSeekbar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (fromUser) {
+                    prefs.edit().putInt("audio_chance", progress).apply()
+                    updateChanceTexts(audioChanceText, videoChanceText, progress)
+                }
+            }
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+        })
+
+        textChanceSeekbar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (fromUser) {
+                    prefs.edit().putInt("text_chance", progress).apply()
+                    updateTextChanceText(textChanceText, progress)
+                }
+            }
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+        })
+
+        countdownSeekbar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (fromUser) {
+                    prefs.edit().putInt("countdown_seconds", progress).apply()
+                    updateCountdownText(countdownText, progress)
+                }
+            }
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+        })
+
+        closeButton.setOnClickListener {
+            finish()
+        }
+    }
+
+    private fun updateDelayText(textView: TextView, label: String, delayMs: Long, manualOverride: Boolean) {
+        if (manualOverride) {
+            textView.text = "$label: Active now (manual)"
+            textView.setTextColor(0xFF00AA00.toInt())
+            return
+        }
+        val firstLaunch = prefs.getLong("first_launch_time", System.currentTimeMillis())
+        val elapsed = System.currentTimeMillis() - firstLaunch
+        val remaining = delayMs - elapsed
+        if (remaining <= 0) {
+            textView.text = "$label: Active now"
+            textView.setTextColor(0xFF00AA00.toInt())
+        } else {
+            val days = remaining / (24 * 60 * 60 * 1000)
+            val hours = (remaining % (24 * 60 * 60 * 1000)) / (60 * 60 * 1000)
+            textView.text = "$label: Active in ${days}d ${hours}h"
+            textView.setTextColor(0xFFFFAA00.toInt())
+        }
+    }
+
+    private fun updateChanceTexts(audioText: TextView, videoText: TextView, audioPermille: Int) {
+        val audioPercent = audioPermille / 10.0
+        val videoPercent = 100.0 - audioPercent
+        audioText.text = "${audioPercent}%"
+        videoText.text = "Video: ${videoPercent}%"
+    }
+
+    private fun updateTextChanceText(textView: TextView, permille: Int) {
+        textView.text = "${permille / 10.0}%"
+    }
+
+    private fun updateCountdownText(textView: TextView, seconds: Int) {
+        textView.text = "${seconds}s"
+    }
+
+    private fun updateStatusText(textView: TextView, enabled: Boolean) {
+        if (enabled) {
+            textView.text = "Rickroll: ON"
+            textView.setTextColor(0xFF00AA00.toInt())
+        } else {
+            textView.text = "Rickroll: OFF"
+            textView.setTextColor(0xFFFF4444.toInt())
+        }
+    }
+
+    private fun updateTextStatusText(textView: TextView, enabled: Boolean) {
+        if (enabled) {
+            textView.text = "Text Replace: ON"
+            textView.setTextColor(0xFF00AA00.toInt())
+        } else {
+            textView.text = "Text Replace: OFF"
+            textView.setTextColor(0xFFFF4444.toInt())
+        }
+    }
+
+    private fun toggleLauncherIcon(hide: Boolean) {
+        val componentName = ComponentName(this, MainActivity::class.java)
+        val newState = if (hide) {
+            PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+        } else {
+            PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+        }
+        packageManager.setComponentEnabledSetting(
+            componentName,
+            newState,
+            PackageManager.DONT_KILL_APP
+        )
+    }
+
+    companion object {
+        private const val SOUND_DELAY_MS = 3L * 24 * 60 * 60 * 1000
+        private const val TEXT_DELAY_MS = 7L * 24 * 60 * 60 * 1000
+    }
+}

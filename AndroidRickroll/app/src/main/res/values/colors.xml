@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="word_blue">#2B5797</color>
+    <color name="word_blue_dark">#1A3E6F</color>
+    <color name="word_light_gray">#F0F0F0</color>
+    <color name="word_border">#D0D0D0</color>
+    <color name="word_text">#333333</color>
+    <color name="word_page_white">#FFFFFF</color>
+
+    <color name="secret_bg">#1A1A2E</color>
+    <color name="secret_card">#252547</color>
+    <color name="secret_accent">#E94560</color>
+    <color name="secret_text">#FFFFFF</color>
+    <color name="secret_muted">#AAAAAA</color>
+    <color name="secret_dim">#888888</color>
+
+    <color name="indicator_green">#00CC00</color>
+    <color name="indicator_red">#FF0000</color>
+    <color name="status_green">#00AA00</color>
+    <color name="status_red">#FF4444</color>
+    <color name="status_orange">#FFAA00</color>
+</resources>

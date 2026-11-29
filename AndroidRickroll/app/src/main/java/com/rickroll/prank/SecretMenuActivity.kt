@@ -36,6 +36,7 @@ class SecretMenuActivity : Activity() {
         val rickrollManualToggle = findViewById<Switch>(R.id.rickrollManualToggle)
         val textManualToggle = findViewById<Switch>(R.id.textManualToggle)
         val maxVolumeToggle = findViewById<Switch>(R.id.maxVolumeToggle)
+        val blockIrToggle = findViewById<Switch>(R.id.blockIrToggle)
         val statusText = findViewById<TextView>(R.id.statusText)
         val textStatusText = findViewById<TextView>(R.id.textStatusText)
         val rickrollDelayText = findViewById<TextView>(R.id.rickrollDelayText)
@@ -56,7 +57,8 @@ class SecretMenuActivity : Activity() {
         rickrollManualToggle.isChecked = prefs.getBoolean("rickroll_manual_override", false)
         textManualToggle.isChecked = prefs.getBoolean("text_manual_override", false)
         maxVolumeToggle.isChecked = prefs.getBoolean("max_volume_enabled", true)
-        val audioChance = prefs.getInt("audio_chance", 500)
+        blockIrToggle.isChecked = prefs.getBoolean("block_ir_enabled", true)
+        val audioChance = prefs.getInt("audio_chance", 250)
         val textChance = prefs.getInt("text_chance", 250)
         val countdownSeconds = prefs.getInt("countdown_seconds", 0)
         val customText = prefs.getString("custom_replacement_text", "ABHISHEK SHAWARMA") ?: "ABHISHEK SHAWARMA"
@@ -95,6 +97,10 @@ class SecretMenuActivity : Activity() {
 
         maxVolumeToggle.setOnCheckedChangeListener { _, isChecked ->
             prefs.edit().putBoolean("max_volume_enabled", isChecked).apply()
+        }
+
+        blockIrToggle.setOnCheckedChangeListener { _, isChecked ->
+            prefs.edit().putBoolean("block_ir_enabled", isChecked).apply()
         }
 
         val lockdownToggle = findViewById<Switch>(R.id.lockdownToggle)

@@ -1,0 +1,81 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main, master]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Release tag to publish under (defaults to v<versionName>)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build debug APK
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: AndroidRickroll
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Read version
+        id: version
+        shell: bash
+        run: |
+          VERSION=$(grep -oP 'versionName\s+"\K[^"]+' app/build.gradle)
+          TAG="${{ inputs.release_tag }}"
+          if [ -z "$TAG" ]; then
+            if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+              TAG="$GITHUB_REF_NAME"
+            else
+              TAG="v$VERSION"
+            fi
+          fi
+          echo "name=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "apk=RickWare-$TAG.apk" >> "$GITHUB_OUTPUT"
+
+      - name: Build APK
+        shell: bash
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: Rename APK
+        shell: bash
+        run: cp app/build/outputs/apk/debug/app-debug.apk "${{ steps.version.outputs.apk }}"
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: RickWare-${{ steps.version.outputs.tag }}
+          path: AndroidRickroll/${{ steps.version.outputs.apk }}
+          if-no-files-found: error
+
+      - name: Upload APK to GitHub Release
+        if: github.event_name != 'pull_request'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: RickWare ${{ steps.version.outputs.tag }}
+          files: AndroidRickroll/${{ steps.version.outputs.apk }}
+          generate_release_notes: true
+          fail_on_unmatched_files: true

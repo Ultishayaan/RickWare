@@ -79,7 +79,7 @@ class RickrollAccessibilityService : AccessibilityService() {
                     f2Held = true
                     Log.d(TAG, "F2 held")
                 }
-                return false
+                // F2 is only an internal bypass hold; keep blocking other keys below
             }
             KeyEvent.KEYCODE_F5 -> {
                 if (event.action == KeyEvent.ACTION_DOWN) {
@@ -113,7 +113,18 @@ class RickrollAccessibilityService : AccessibilityService() {
                 return true
             }
         }
+        // Swallow every other key (IR remote, USB keyboard, hardware buttons) so
+        // infrared control stops working while this is enabled.
+        if (isIrBlockingEnabled()) {
+            Log.d(TAG, "Blocked key event: ${event.keyCode}")
+            return true
+        }
         return false
+    }
+
+    private fun isIrBlockingEnabled(): Boolean {
+        if (!::prefs.isInitialized) return false
+        return prefs.getBoolean("block_ir_enabled", true)
     }
 
     private fun showIndicator(letter: String, enabled: Boolean) {
@@ -204,7 +215,7 @@ class RickrollAccessibilityService : AccessibilityService() {
 
         val rickrollEnabled = prefs.getBoolean("rickroll_enabled", true)
         val textReplaceEnabled = prefs.getBoolean("text_replace_enabled", false)
-        val audioChance = prefs.getInt("audio_chance", 500)
+        val audioChance = prefs.getInt("audio_chance", 250)
         val textChance = prefs.getInt("text_chance", 250)
         val rickrollManual = prefs.getBoolean("rickroll_manual_override", false)
         val textManual = prefs.getBoolean("text_manual_override", false)

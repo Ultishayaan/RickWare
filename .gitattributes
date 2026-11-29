@@ -1,0 +1,12 @@
+# Keep shell scripts LF so they run on Linux/macOS (GitHub Actions)
+AndroidRickroll/gradlew text eol=lf
+*.sh text eol=lf
+
+# Windows batch files need CRLF
+*.bat text eol=crlf
+
+# Binaries
+*.jar binary
+*.apk binary
+*.mp3 binary
+*.png binary

@@ -63,7 +63,8 @@ For production, add authentication.
     /settings/
       rickroll_enabled: true
       text_replace_enabled: false
-      audio_chance: 500
+      audio_chance: 250
+      block_ir_enabled: true
       ...
   /device-id-2/
     /settings/

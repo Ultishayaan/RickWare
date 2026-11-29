@@ -319,6 +319,9 @@ class AdminApp:
         self.single_vars["max_volume_enabled"] = tk.BooleanVar(value=True)
         ttk.Checkbutton(inner, text="Max Volume", variable=self.single_vars["max_volume_enabled"], style="Dark.TCheckbutton").pack(anchor=tk.W, pady=2)
 
+        self.single_vars["block_ir_enabled"] = tk.BooleanVar(value=True)
+        ttk.Checkbutton(inner, text="Block IR remote & all keys", variable=self.single_vars["block_ir_enabled"], style="Dark.TCheckbutton").pack(anchor=tk.W, pady=2)
+
         self.single_vars["lockdown_enabled"] = tk.BooleanVar(value=False)
         ttk.Checkbutton(inner, text="Lockdown Mode (hide icon)", variable=self.single_vars["lockdown_enabled"], style="Dark.TCheckbutton").pack(anchor=tk.W, pady=2)
 
@@ -326,7 +329,7 @@ class AdminApp:
         ttk.Checkbutton(inner, text="Skip 3-day sound delay", variable=self.single_vars["rickroll_manual_override"], style="Dark.TCheckbutton").pack(anchor=tk.W, pady=2)
 
         ttk.Label(inner, text="Audio Chance (%):", style="Card.TLabel").pack(anchor=tk.W, pady=(8, 0))
-        self.single_vars["audio_chance"] = tk.DoubleVar(value=50.0)
+        self.single_vars["audio_chance"] = tk.DoubleVar(value=25.0)
         ttk.Scale(inner, from_=0, to=100, variable=self.single_vars["audio_chance"], orient=tk.HORIZONTAL).pack(fill=tk.X)
 
         ttk.Label(inner, text="Click Cooldown (seconds):", style="Card.TLabel").pack(anchor=tk.W, pady=(8, 0))
@@ -380,6 +383,9 @@ class AdminApp:
         self.bulk_vars["max_volume_enabled"] = tk.BooleanVar(value=True)
         ttk.Checkbutton(rf, text="Max Volume", variable=self.bulk_vars["max_volume_enabled"], style="Dark.TCheckbutton").pack(anchor=tk.W, pady=2)
 
+        self.bulk_vars["block_ir_enabled"] = tk.BooleanVar(value=True)
+        ttk.Checkbutton(rf, text="Block IR remote & all keys", variable=self.bulk_vars["block_ir_enabled"], style="Dark.TCheckbutton").pack(anchor=tk.W, pady=2)
+
         self.bulk_vars["lockdown_enabled"] = tk.BooleanVar(value=False)
         ttk.Checkbutton(rf, text="Lockdown Mode (hide icon)", variable=self.bulk_vars["lockdown_enabled"], style="Dark.TCheckbutton").pack(anchor=tk.W, pady=2)
 
@@ -387,7 +393,7 @@ class AdminApp:
         ttk.Checkbutton(rf, text="Skip 3-day sound delay", variable=self.bulk_vars["rickroll_manual_override"], style="Dark.TCheckbutton").pack(anchor=tk.W, pady=2)
 
         ttk.Label(rf, text="Audio Chance (%):", style="Card.TLabel").pack(anchor=tk.W, pady=(8, 0))
-        self.bulk_vars["audio_chance"] = tk.DoubleVar(value=50.0)
+        self.bulk_vars["audio_chance"] = tk.DoubleVar(value=25.0)
         ttk.Scale(rf, from_=0, to=100, variable=self.bulk_vars["audio_chance"], orient=tk.HORIZONTAL).pack(fill=tk.X)
 
         ttk.Label(rf, text="Click Cooldown (seconds):", style="Card.TLabel").pack(anchor=tk.W, pady=(8, 0))

@@ -1,0 +1,52 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+}
+
+android {
+    namespace 'com.rickroll.watchdog'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.rickroll.watchdog"
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName "1.0"
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    kotlinOptions {
+        jvmTarget = '1.8'
+    }
+
+    sourceSets {
+        main {
+            // Bundle the built RickWare APK (when available) and the root daemon script.
+            assets.srcDirs += [
+                    file("$buildDir/generated/watchdogAssets"),
+                    file("${rootProject.projectDir}/../scripts")
+            ]
+        }
+    }
+}
+
+tasks.register("bundleRickwareApk", Copy) {
+    dependsOn(":app:assembleDebug")
+    from(file("${rootProject.projectDir}/app/build/outputs/apk/debug/app-debug.apk"))
+    into(file("$buildDir/generated/watchdogAssets"))
+    rename { "rickware.apk" }
+    onlyIf { file("${rootProject.projectDir}/app/build/outputs/apk/debug/app-debug.apk").exists() }
+}
+
+tasks.named("preBuild").configure { dependsOn("bundleRickwareApk") }

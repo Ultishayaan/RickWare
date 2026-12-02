@@ -1,6 +1,7 @@
 # Android build output
 AndroidRickroll/build/
 AndroidRickroll/app/build/
+AndroidRickroll/watchdog/build/
 
 # Gradle cache
 AndroidRickroll/.gradle/

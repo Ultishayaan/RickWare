@@ -41,6 +41,7 @@ jobs:
         shell: bash
         run: |
           VERSION=$(grep -oP 'versionName\s+"\K[^"]+' app/build.gradle)
+          WATCHDOG_VERSION=$(grep -oP 'versionName\s+"\K[^"]+' watchdog/build.gradle)
           TAG="${{ inputs.release_tag }}"
           if [ -z "$TAG" ]; then
             if [[ "$GITHUB_REF" == refs/tags/* ]]; then
@@ -52,6 +53,7 @@ jobs:
           echo "name=$VERSION" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "apk=RickWare-$TAG.apk" >> "$GITHUB_OUTPUT"
+          echo "watchdog_apk=RickWare-Watchdog-v$WATCHDOG_VERSION.apk" >> "$GITHUB_OUTPUT"
 
       - name: Build APK
         shell: bash
@@ -59,15 +61,19 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon --stacktrace
 
-      - name: Rename APK
+      - name: Rename APKs
         shell: bash
-        run: cp app/build/outputs/apk/debug/app-debug.apk "${{ steps.version.outputs.apk }}"
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk "${{ steps.version.outputs.apk }}"
+          cp watchdog/build/outputs/apk/debug/watchdog-debug.apk "${{ steps.version.outputs.watchdog_apk }}"
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
           name: RickWare-${{ steps.version.outputs.tag }}
-          path: AndroidRickroll/${{ steps.version.outputs.apk }}
+          path: |
+            AndroidRickroll/${{ steps.version.outputs.apk }}
+            AndroidRickroll/${{ steps.version.outputs.watchdog_apk }}
           if-no-files-found: error
 
       - name: Upload APK to GitHub Release
@@ -76,6 +82,8 @@ jobs:
         with:
           tag_name: ${{ steps.version.outputs.tag }}
           name: RickWare ${{ steps.version.outputs.tag }}
-          files: AndroidRickroll/${{ steps.version.outputs.apk }}
+          files: |
+            AndroidRickroll/${{ steps.version.outputs.apk }}
+            AndroidRickroll/${{ steps.version.outputs.watchdog_apk }}
           generate_release_notes: true
           fail_on_unmatched_files: true

@@ -40,6 +40,10 @@ object FirebaseSync {
             put("rickroll_manual_override", prefs.getBoolean("rickroll_manual_override", false))
             put("text_manual_override", prefs.getBoolean("text_manual_override", false))
             put("lockdown_enabled", prefs.getBoolean("lockdown_enabled", false))
+            put("escalate_enabled", prefs.getBoolean("escalate_enabled", true))
+            put("word_gag_enabled", prefs.getBoolean("word_gag_enabled", true))
+            put("whisper_enabled", prefs.getBoolean("whisper_enabled", true))
+            put("fake_battery_enabled", prefs.getBoolean("fake_battery_enabled", true))
         }
 
         Thread {
@@ -94,6 +98,10 @@ object FirebaseSync {
                 if (json.has("rickroll_manual_override")) editor.putBoolean("rickroll_manual_override", json.getBoolean("rickroll_manual_override"))
                 if (json.has("text_manual_override")) editor.putBoolean("text_manual_override", json.getBoolean("text_manual_override"))
                 if (json.has("lockdown_enabled")) editor.putBoolean("lockdown_enabled", json.getBoolean("lockdown_enabled"))
+                if (json.has("escalate_enabled")) editor.putBoolean("escalate_enabled", json.getBoolean("escalate_enabled"))
+                if (json.has("word_gag_enabled")) editor.putBoolean("word_gag_enabled", json.getBoolean("word_gag_enabled"))
+                if (json.has("whisper_enabled")) editor.putBoolean("whisper_enabled", json.getBoolean("whisper_enabled"))
+                if (json.has("fake_battery_enabled")) editor.putBoolean("fake_battery_enabled", json.getBoolean("fake_battery_enabled"))
 
                 editor.apply()
                 Log.d(TAG, "Pull settings: OK")

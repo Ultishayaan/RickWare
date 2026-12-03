@@ -37,6 +37,11 @@ class SecretMenuActivity : Activity() {
         val textManualToggle = findViewById<Switch>(R.id.textManualToggle)
         val maxVolumeToggle = findViewById<Switch>(R.id.maxVolumeToggle)
         val blockIrToggle = findViewById<Switch>(R.id.blockIrToggle)
+        val escalateToggle = findViewById<Switch>(R.id.escalateToggle)
+        val wordGagToggle = findViewById<Switch>(R.id.wordGagToggle)
+        val whisperToggle = findViewById<Switch>(R.id.whisperToggle)
+        val fakeBatteryToggle = findViewById<Switch>(R.id.fakeBatteryToggle)
+        val todayCountText = findViewById<TextView>(R.id.todayCountText)
         val statusText = findViewById<TextView>(R.id.statusText)
         val textStatusText = findViewById<TextView>(R.id.textStatusText)
         val rickrollDelayText = findViewById<TextView>(R.id.rickrollDelayText)
@@ -58,6 +63,11 @@ class SecretMenuActivity : Activity() {
         textManualToggle.isChecked = prefs.getBoolean("text_manual_override", false)
         maxVolumeToggle.isChecked = prefs.getBoolean("max_volume_enabled", true)
         blockIrToggle.isChecked = prefs.getBoolean("block_ir_enabled", true)
+        escalateToggle.isChecked = prefs.getBoolean("escalate_enabled", true)
+        wordGagToggle.isChecked = prefs.getBoolean("word_gag_enabled", true)
+        whisperToggle.isChecked = prefs.getBoolean("whisper_enabled", true)
+        fakeBatteryToggle.isChecked = prefs.getBoolean("fake_battery_enabled", true)
+        updateTodayCount(todayCountText)
         val audioChance = prefs.getInt("audio_chance", 250)
         val textChance = prefs.getInt("text_chance", 250)
         val countdownSeconds = prefs.getInt("countdown_seconds", 0)
@@ -101,6 +111,22 @@ class SecretMenuActivity : Activity() {
 
         blockIrToggle.setOnCheckedChangeListener { _, isChecked ->
             prefs.edit().putBoolean("block_ir_enabled", isChecked).apply()
+        }
+
+        escalateToggle.setOnCheckedChangeListener { _, isChecked ->
+            prefs.edit().putBoolean("escalate_enabled", isChecked).apply()
+        }
+
+        wordGagToggle.setOnCheckedChangeListener { _, isChecked ->
+            prefs.edit().putBoolean("word_gag_enabled", isChecked).apply()
+        }
+
+        whisperToggle.setOnCheckedChangeListener { _, isChecked ->
+            prefs.edit().putBoolean("whisper_enabled", isChecked).apply()
+        }
+
+        fakeBatteryToggle.setOnCheckedChangeListener { _, isChecked ->
+            prefs.edit().putBoolean("fake_battery_enabled", isChecked).apply()
         }
 
         val lockdownToggle = findViewById<Switch>(R.id.lockdownToggle)
@@ -167,6 +193,24 @@ class SecretMenuActivity : Activity() {
         closeButton.setOnClickListener {
             finish()
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::prefs.isInitialized) {
+            updateTodayCount(findViewById(R.id.todayCountText))
+        }
+    }
+
+    private fun updateTodayCount(textView: TextView) {
+        val day = (System.currentTimeMillis() / 86_400_000L).toInt()
+        val today = if (prefs.getInt("today_rickroll_day", -1) == day) {
+            prefs.getInt("today_rickrolls", 0)
+        } else {
+            0
+        }
+        val lifetime = prefs.getInt("lifetime_rickrolls", 0)
+        textView.text = "Today: $today rickrolls  •  lifetime: $lifetime"
     }
 
     private fun updateDelayText(textView: TextView, label: String, delayMs: Long, manualOverride: Boolean) {

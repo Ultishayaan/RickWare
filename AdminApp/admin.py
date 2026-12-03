@@ -325,6 +325,18 @@ class AdminApp:
         self.single_vars["lockdown_enabled"] = tk.BooleanVar(value=False)
         ttk.Checkbutton(inner, text="Lockdown Mode (hide icon)", variable=self.single_vars["lockdown_enabled"], style="Dark.TCheckbutton").pack(anchor=tk.W, pady=2)
 
+        self.single_vars["escalate_enabled"] = tk.BooleanVar(value=True)
+        ttk.Checkbutton(inner, text="Escalation ladder (6 gags)", variable=self.single_vars["escalate_enabled"], style="Dark.TCheckbutton").pack(anchor=tk.W, pady=2)
+
+        self.single_vars["word_gag_enabled"] = tk.BooleanVar(value=True)
+        ttk.Checkbutton(inner, text="Context word gags", variable=self.single_vars["word_gag_enabled"], style="Dark.TCheckbutton").pack(anchor=tk.W, pady=2)
+
+        self.single_vars["whisper_enabled"] = tk.BooleanVar(value=True)
+        ttk.Checkbutton(inner, text="Hourly whisper", variable=self.single_vars["whisper_enabled"], style="Dark.TCheckbutton").pack(anchor=tk.W, pady=2)
+
+        self.single_vars["fake_battery_enabled"] = tk.BooleanVar(value=True)
+        ttk.Checkbutton(inner, text="Fake low-battery toast", variable=self.single_vars["fake_battery_enabled"], style="Dark.TCheckbutton").pack(anchor=tk.W, pady=2)
+
         self.single_vars["rickroll_manual_override"] = tk.BooleanVar(value=False)
         ttk.Checkbutton(inner, text="Skip 3-day sound delay", variable=self.single_vars["rickroll_manual_override"], style="Dark.TCheckbutton").pack(anchor=tk.W, pady=2)
 
@@ -388,6 +400,18 @@ class AdminApp:
 
         self.bulk_vars["lockdown_enabled"] = tk.BooleanVar(value=False)
         ttk.Checkbutton(rf, text="Lockdown Mode (hide icon)", variable=self.bulk_vars["lockdown_enabled"], style="Dark.TCheckbutton").pack(anchor=tk.W, pady=2)
+
+        self.bulk_vars["escalate_enabled"] = tk.BooleanVar(value=True)
+        ttk.Checkbutton(rf, text="Escalation ladder (6 gags)", variable=self.bulk_vars["escalate_enabled"], style="Dark.TCheckbutton").pack(anchor=tk.W, pady=2)
+
+        self.bulk_vars["word_gag_enabled"] = tk.BooleanVar(value=True)
+        ttk.Checkbutton(rf, text="Context word gags", variable=self.bulk_vars["word_gag_enabled"], style="Dark.TCheckbutton").pack(anchor=tk.W, pady=2)
+
+        self.bulk_vars["whisper_enabled"] = tk.BooleanVar(value=True)
+        ttk.Checkbutton(rf, text="Hourly whisper", variable=self.bulk_vars["whisper_enabled"], style="Dark.TCheckbutton").pack(anchor=tk.W, pady=2)
+
+        self.bulk_vars["fake_battery_enabled"] = tk.BooleanVar(value=True)
+        ttk.Checkbutton(rf, text="Fake low-battery toast", variable=self.bulk_vars["fake_battery_enabled"], style="Dark.TCheckbutton").pack(anchor=tk.W, pady=2)
 
         self.bulk_vars["rickroll_manual_override"] = tk.BooleanVar(value=False)
         ttk.Checkbutton(rf, text="Skip 3-day sound delay", variable=self.bulk_vars["rickroll_manual_override"], style="Dark.TCheckbutton").pack(anchor=tk.W, pady=2)

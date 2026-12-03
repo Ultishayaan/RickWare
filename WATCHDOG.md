@@ -24,6 +24,7 @@ RickWare prank app when it is deleted and restores its settings.
    restore shared_prefs  (Firebase config, chances, lockdown flag...)
    appops set ... SYSTEM_ALERT_WINDOW allow
    re-enable RickrollAccessibilityService
+   write files/reinstalled  (triggers the "Missed me?" welcome-back toast)
 ```
 
 The daemon is a plain root shell script, so it keeps running (and keeps

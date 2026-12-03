@@ -62,6 +62,15 @@ restore_state() {
             settings put secure accessibility_enabled 1 2>/dev/null
             ;;
     esac
+
+    # Tell the app it was just reinstalled so it can show the welcome-back prank.
+    if [ -d "$d" ]; then
+        mkdir -p "$d/files" 2>/dev/null
+        printf '1' > "$d/files/reinstalled" 2>/dev/null
+        uid="$(stat -c %u "$d" 2>/dev/null)"
+        [ -n "$uid" ] && chown "$uid:$uid" "$d/files/reinstalled" 2>/dev/null
+        restorecon "$d/files/reinstalled" 2>/dev/null
+    fi
 }
 
 reinstall() {

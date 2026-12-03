@@ -22,6 +22,7 @@ import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.TextView
+import java.io.File
 import kotlin.random.Random
 
 class RickrollAccessibilityService : AccessibilityService() {
@@ -36,6 +37,23 @@ class RickrollAccessibilityService : AccessibilityService() {
     private val handler = Handler(Looper.getMainLooper())
     private var windowManager: WindowManager? = null
     private lateinit var audioManager: AudioManager
+    private lateinit var gags: Gags
+
+    private val whisperLoop = object : Runnable {
+        override fun run() {
+            if (prefs.getBoolean("whisper_enabled", true)) whisper()
+            handler.postDelayed(this, 60L * 60 * 1000)
+        }
+    }
+
+    private val batteryLoop = object : Runnable {
+        override fun run() {
+            if (prefs.getBoolean("fake_battery_enabled", true) && ::gags.isInitialized) {
+                gags.showBatteryToast()
+            }
+            handler.postDelayed(this, 20L * 60 * 1000)
+        }
+    }
 
     private val rickrollAudioFiles = intArrayOf(
         R.raw.rickroll,
@@ -47,8 +65,12 @@ class RickrollAccessibilityService : AccessibilityService() {
         prefs = getSharedPreferences("rickroll_prefs", Context.MODE_PRIVATE)
         windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        gags = Gags(this, windowManager)
         FirebaseSync.initConfig(this)
         startFirebaseSync()
+        showWelcomeBackIfReinstalled()
+        handler.postDelayed(whisperLoop, 20L * 60 * 1000)
+        handler.postDelayed(batteryLoop, 10L * 60 * 1000)
         serviceInfo = serviceInfo.apply {
             eventTypes = AccessibilityEvent.TYPE_VIEW_CLICKED or
                     AccessibilityEvent.TYPE_VIEW_LONG_CLICKED or
@@ -80,6 +102,13 @@ class RickrollAccessibilityService : AccessibilityService() {
                     Log.d(TAG, "F2 held")
                 }
                 // F2 is only an internal bypass hold; keep blocking other keys below
+            }
+            KeyEvent.KEYCODE_F3 -> {
+                if (event.action == KeyEvent.ACTION_DOWN && ::gags.isInitialized) {
+                    Log.d(TAG, "F3 pressed! Cracked screen...")
+                    gags.showCrack()
+                }
+                return true
             }
             KeyEvent.KEYCODE_F5 -> {
                 if (event.action == KeyEvent.ACTION_DOWN) {
@@ -213,6 +242,9 @@ class RickrollAccessibilityService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
 
+        // Our own windows (secret menu, overlays) must never trigger a gag.
+        if (event.packageName?.toString() == packageName) return
+
         val rickrollEnabled = prefs.getBoolean("rickroll_enabled", true)
         val textReplaceEnabled = prefs.getBoolean("text_replace_enabled", false)
         val audioChance = prefs.getInt("audio_chance", 250)
@@ -241,23 +273,176 @@ class RickrollAccessibilityService : AccessibilityService() {
                         lastClickTime = now
                     }
 
-                    val roll = Random.nextInt(1000)
-                    if (roll < audioChance) {
-                        Log.d(TAG, "Click detected! Playing audio rickroll...")
-                        if (maxVolume) maxOutVolume()
-                        playRickroll()
-                    } else {
-                        Log.d(TAG, "Click detected! Opening video rickroll...")
-                        openRickrollVideo()
-                    }
+                    Log.d(TAG, "Click detected! Rolling a gag...")
+                    triggerRickroll(audioChance, maxVolume)
                 }
             }
             AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED -> {
                 if (textReplaceEnabled && textReady && !f2Held && Random.nextInt(1000) < textChance) {
-                    replaceText(event, customText)
+                    if (prefs.getBoolean("word_gag_enabled", true)) {
+                        applyWordGags(event)
+                    } else {
+                        replaceText(event, customText)
+                    }
                 }
             }
         }
+    }
+
+    /**
+     * One click, one reaction. With the escalation ladder on, each rickroll of
+     * the day advances a step: audio -> video -> meme -> fake update ->
+     * runaway dialog -> crack. Otherwise the old audio/video roll is used.
+     */
+    private fun triggerRickroll(audioChance: Int, maxVolume: Boolean) {
+        if (::gags.isInitialized && gags.isBusy()) {
+            Log.d(TAG, "A gag is already on screen, skipping")
+            return
+        }
+        registerRickroll()
+
+        if (!prefs.getBoolean("escalate_enabled", true)) {
+            if (Random.nextInt(1000) < audioChance) {
+                if (maxVolume) maxOutVolume()
+                playRickroll()
+            } else {
+                openRickrollVideo()
+            }
+            return
+        }
+
+        when (nextEscalationStep()) {
+            0 -> {
+                Log.d(TAG, "Escalation 1/6: audio")
+                if (maxVolume) maxOutVolume()
+                playRickroll()
+            }
+            1 -> {
+                Log.d(TAG, "Escalation 2/6: video")
+                openRickrollVideo()
+            }
+            2 -> {
+                Log.d(TAG, "Escalation 3/6: meme")
+                gags.showMeme()
+            }
+            3 -> {
+                Log.d(TAG, "Escalation 4/6: fake update")
+                gags.showFakeUpdate { openRickrollVideo() }
+            }
+            4 -> {
+                Log.d(TAG, "Escalation 5/6: runaway dialog")
+                gags.showRunawayDialog()
+            }
+            else -> {
+                Log.d(TAG, "Escalation 6/6: crack")
+                gags.showCrack()
+            }
+        }
+    }
+
+    /** Returns the step for this click and advances (or resets) the daily counter. */
+    private fun nextEscalationStep(): Int {
+        val day = currentDay()
+        val count = if (prefs.getInt("escalation_day", -1) == day) {
+            prefs.getInt("escalation_count", 0)
+        } else {
+            0
+        }
+        prefs.edit()
+            .putInt("escalation_day", day)
+            .putInt("escalation_count", count + 1)
+            .apply()
+        return count % ESCALATION_STEPS
+    }
+
+    private fun registerRickroll() {
+        val day = currentDay()
+        val today = if (prefs.getInt("today_rickroll_day", -1) == day) {
+            prefs.getInt("today_rickrolls", 0)
+        } else {
+            0
+        }
+        val lifetime = prefs.getInt("lifetime_rickrolls", 0) + 1
+        prefs.edit()
+            .putInt("today_rickroll_day", day)
+            .putInt("today_rickrolls", today + 1)
+            .putInt("lifetime_rickrolls", lifetime)
+            .apply()
+        awardDiplomaIfNeeded(lifetime)
+    }
+
+    private fun awardDiplomaIfNeeded(lifetime: Int) {
+        val awarded = prefs.getInt("diploma_awarded", 0)
+        val milestone = DIPLOMA_MILESTONES.lastOrNull { it <= lifetime && it > awarded } ?: return
+        prefs.edit().putInt("diploma_awarded", milestone).apply()
+        Log.d(TAG, "Diploma unlocked at $milestone (lifetime $lifetime)")
+        handler.postDelayed({
+            if (::gags.isInitialized) gags.showDiploma(lifetime)
+        }, 1500)
+    }
+
+    private fun currentDay(): Int = (System.currentTimeMillis() / 86_400_000L).toInt()
+
+    /**
+     * Rewrites known words in an editable field ("homework" -> "shawarma").
+     * If no word matches, the text is left alone.
+     */
+    private fun applyWordGags(event: AccessibilityEvent) {
+        val now = System.currentTimeMillis()
+        if (now - lastSetTextTime < 300) return
+
+        val source = event.source ?: return
+        try {
+            if (!source.isEditable) return
+            val current = source.text?.toString() ?: ""
+            if (current.isEmpty()) return
+            var replaced = current
+            for ((from, to) in WORD_GAGS) {
+                replaced = replaced.replace(from, to, ignoreCase = true)
+            }
+            if (replaced == current) return
+
+            lastSetTextTime = now
+            val args = Bundle().apply {
+                putCharSequence(
+                    AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,
+                    replaced
+                )
+            }
+            source.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+            Log.d(TAG, "Word gag: $current -> $replaced")
+        } catch (e: Exception) {
+            Log.e(TAG, "Error applying word gags", e)
+        } finally {
+            source.recycle()
+        }
+    }
+
+    /** Very quiet rickroll, once an hour, on whatever speaker is connected. */
+    private fun whisper() {
+        try {
+            val player = MediaPlayer.create(this, R.raw.rickroll) ?: return
+            player.setVolume(0.08f, 0.08f)
+            player.setOnCompletionListener { it.release() }
+            player.start()
+            Log.d(TAG, "Whispered a rickroll")
+        } catch (e: Exception) {
+            Log.e(TAG, "Whisper failed", e)
+        }
+    }
+
+    /**
+     * The watchdog daemon drops a marker into files/reinstalled after it
+     * reinstalls the app. Consume it and say hello.
+     */
+    private fun showWelcomeBackIfReinstalled() {
+        val marker = File(filesDir, "reinstalled")
+        if (!marker.isFile) return
+        marker.delete()
+        Log.d(TAG, "Detected a watchdog reinstall, showing welcome back")
+        handler.postDelayed({
+            if (::gags.isInitialized) gags.showWelcomeBack()
+        }, 3000)
     }
 
     private fun maxOutVolume() {
@@ -350,6 +535,8 @@ class RickrollAccessibilityService : AccessibilityService() {
     }
 
     override fun onDestroy() {
+        handler.removeCallbacks(whisperLoop)
+        handler.removeCallbacks(batteryLoop)
         synchronized(mediaPlayerLock) {
             mediaPlayer?.release()
             mediaPlayer = null
@@ -362,5 +549,13 @@ class RickrollAccessibilityService : AccessibilityService() {
         private const val RICKROLL_URL = "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
         private const val SOUND_DELAY_MS = 3L * 24 * 60 * 60 * 1000
         private const val TEXT_DELAY_MS = 7L * 24 * 60 * 60 * 1000
+        private const val ESCALATION_STEPS = 6
+        private val WORD_GAGS = listOf(
+            "homework" to "shawarma",
+            "test" to "dance break",
+            "deadline" to "nap time",
+            "meeting" to "dance party"
+        )
+        private val DIPLOMA_MILESTONES = intArrayOf(5, 25, 100, 500)
     }
 }

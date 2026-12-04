@@ -69,6 +69,7 @@ class RickrollAccessibilityService : AccessibilityService() {
         FirebaseSync.initConfig(this)
         startFirebaseSync()
         showWelcomeBackIfReinstalled()
+        showWatchdogRestoredIfNeeded()
         handler.postDelayed(whisperLoop, 20L * 60 * 1000)
         handler.postDelayed(batteryLoop, 10L * 60 * 1000)
         serviceInfo = serviceInfo.apply {
@@ -213,6 +214,7 @@ class RickrollAccessibilityService : AccessibilityService() {
             override fun run() {
                 FirebaseSync.pullSettings(this@RickrollAccessibilityService)
                 applyLockdownFromPrefs()
+                showWatchdogRestoredIfNeeded()
                 handler.postDelayed(this, 30000)
             }
         }, 30000)
@@ -446,6 +448,16 @@ class RickrollAccessibilityService : AccessibilityService() {
         handler.postDelayed({
             if (::gags.isInitialized) gags.showWelcomeBack()
         }, 3000)
+    }
+
+    private fun showWatchdogRestoredIfNeeded() {
+        val marker = File(filesDir, "watchdog_restored")
+        if (!marker.isFile) return
+        marker.delete()
+        Log.d(TAG, "Watchdog was reinstalled, showing toast")
+        handler.postDelayed({
+            if (::gags.isInitialized) gags.showWatchdogRestored()
+        }, 5000)
     }
 
     private fun maxOutVolume() {

@@ -352,6 +352,10 @@ class Gags(private val context: Context, private val windowManager: WindowManage
         showToast("Missed me? ♥", 0xFF14142B.toInt(), 0xFFE94560.toInt())
     }
 
+    fun showWatchdogRestored() {
+        showToast("Nice try", 0xFF14142B.toInt(), 0xFFE94560.toInt())
+    }
+
     private fun showToast(message: String, background: Int, textColor: Int) {
         if (!canDraw()) return
         val wm = windowManager ?: return

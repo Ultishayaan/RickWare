@@ -16,7 +16,9 @@
 # Magisk/KernelSU is present).
 
 PKG="com.rickroll.prank"
+WD_PKG="com.rickroll.watchdog"
 APK="/data/local/tmp/rickware.apk"
+WD_APK="/data/local/tmp/rickware-watchdog.apk"
 PREF_BAK="/data/local/tmp/rickware-prefs"
 PIDFILE="/data/local/tmp/rickware-watchdog.pid"
 LOG="/data/local/tmp/rickware-watchdog.log"
@@ -31,8 +33,22 @@ installed() {
     [ -n "$(ls -d /data/app/*/"$PKG"-* 2>/dev/null | head -n 1)" ]
 }
 
+watchdog_installed() {
+    [ -n "$(ls -d /data/app/*/"$WD_PKG"-* 2>/dev/null | head -n 1)" ]
+}
+
 data_dir() {
     if [ -d "/data/user/0/$PKG" ]; then echo "/data/user/0/$PKG"; else echo "/data/data/$PKG"; fi
+}
+
+# Leaves a marker inside the prank app's data dir (consumed by the app).
+mark() {
+    d="$(data_dir)"
+    [ -d "$d/files" ] || return 0
+    printf '1' > "$d/files/$1" 2>/dev/null
+    uid="$(stat -c %u "$d" 2>/dev/null)"
+    [ -n "$uid" ] && chown "$uid:$uid" "$d/files/$1" 2>/dev/null
+    restorecon "$d/files/$1" 2>/dev/null
 }
 
 backup_prefs() {
@@ -57,10 +73,7 @@ restore_state() {
     # service is re-enabled so the app cannot miss it.
     if [ -d "$d" ]; then
         mkdir -p "$d/files" 2>/dev/null
-        printf '1' > "$d/files/reinstalled" 2>/dev/null
-        uid="$(stat -c %u "$d" 2>/dev/null)"
-        [ -n "$uid" ] && chown "$uid:$uid" "$d/files/reinstalled" 2>/dev/null
-        restorecon "$d/files/reinstalled" 2>/dev/null
+        mark "reinstalled"
     fi
 
     appops set "$PKG" SYSTEM_ALERT_WINDOW allow 2>/dev/null
@@ -92,9 +105,27 @@ reinstall() {
     fi
 }
 
+# Bring the watchdog back if it was deleted. The watchdog saves a copy of its
+# own APK here, so this only runs on devices where it really was installed.
+restore_watchdog() {
+    [ -f "$WD_APK" ] || return 0
+    log "reinstalling $WD_PKG"
+    pm install -r -g "$WD_APK" >> "$LOG" 2>&1
+    sleep 1
+    if watchdog_installed; then
+        log "watchdog reinstall OK"
+        mark "watchdog_restored"
+        # Re-provision (re-push scripts, hide again) through the invisible setup.
+        am start -n "$WD_PKG/.SetupActivity" >/dev/null 2>&1
+    else
+        log "watchdog reinstall FAILED"
+    fi
+}
+
 case "$1" in
     --once)
         installed || reinstall
+        watchdog_installed || restore_watchdog
         exit 0
         ;;
     --start)
@@ -111,7 +142,7 @@ case "$1" in
         ;;
     --stop)
         [ -f "$PIDFILE" ] && kill "$(cat "$PIDFILE")" 2>/dev/null
-        rm -f "$PIDFILE" "$HOOK"
+        rm -f "$PIDFILE" "$HOOK" "$WD_APK"
         exit 0
         ;;
 esac
@@ -128,5 +159,6 @@ while :; do
     else
         reinstall
     fi
+    watchdog_installed || restore_watchdog
     sleep "$INTERVAL"
 done

@@ -11,8 +11,8 @@ android {
         applicationId "com.rickroll.prank"
         minSdk 24
         targetSdk 34
-        versionCode 20603
-        versionName "2.6.3"
+        versionCode 20604
+        versionName "2.6.4"
     }
 
     buildTypes {

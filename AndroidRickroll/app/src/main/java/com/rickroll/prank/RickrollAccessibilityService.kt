@@ -29,6 +29,8 @@ class RickrollAccessibilityService : AccessibilityService() {
 
     private val mediaPlayerLock = Any()
     private var mediaPlayer: MediaPlayer? = null
+    private var anthemPlayer: MediaPlayer? = null
+    private var anthemPlaying = false
     private var f2Held = false
     private var lastSetTextTime = 0L
     private var lastClickTime = 0L
@@ -41,7 +43,7 @@ class RickrollAccessibilityService : AccessibilityService() {
 
     private val whisperLoop = object : Runnable {
         override fun run() {
-            if (prefs.getBoolean("whisper_enabled", true)) whisper()
+            if (prefs.getBoolean("whisper_enabled", true) && !anthemPlaying) whisper()
             handler.postDelayed(this, 60L * 60 * 1000)
         }
     }
@@ -297,6 +299,10 @@ class RickrollAccessibilityService : AccessibilityService() {
      * runaway dialog -> crack. Otherwise the old audio/video roll is used.
      */
     private fun triggerRickroll(audioChance: Int, maxVolume: Boolean) {
+        if (anthemPlaying) {
+            Log.d(TAG, "Anthem is still playing, skipping")
+            return
+        }
         if (::gags.isInitialized && gags.isBusy()) {
             Log.d(TAG, "A gag is already on screen, skipping")
             return
@@ -454,10 +460,41 @@ class RickrollAccessibilityService : AccessibilityService() {
         val marker = File(filesDir, "watchdog_restored")
         if (!marker.isFile) return
         marker.delete()
-        Log.d(TAG, "Watchdog was reinstalled, showing toast")
+        Log.d(TAG, "Watchdog was reinstalled, showing toast and playing the anthem")
         handler.postDelayed({
             if (::gags.isInitialized) gags.showWatchdogRestored()
+            playAnthem()
         }, 5000)
+    }
+
+    /** Full-volume State Anthem of the USSR, start to finish. */
+    private fun playAnthem() {
+        if (anthemPlaying) return
+        if (!prefs.getBoolean("rickroll_enabled", true)) {
+            Log.d(TAG, "Rickroll disabled, skipping the anthem")
+            return
+        }
+        maxOutVolume()
+        synchronized(mediaPlayerLock) {
+            try {
+                anthemPlayer?.release()
+                anthemPlayer = MediaPlayer.create(this, R.raw.soviet_anthem)?.apply {
+                    setVolume(1f, 1f)
+                    setOnCompletionListener {
+                        synchronized(mediaPlayerLock) {
+                            it.release()
+                            if (anthemPlayer === it) anthemPlayer = null
+                            anthemPlaying = false
+                        }
+                    }
+                    anthemPlaying = true
+                    start()
+                }
+            } catch (e: Exception) {
+                anthemPlaying = false
+                Log.e(TAG, "Error playing the anthem", e)
+            }
+        }
     }
 
     private fun maxOutVolume() {
@@ -555,6 +592,9 @@ class RickrollAccessibilityService : AccessibilityService() {
         synchronized(mediaPlayerLock) {
             mediaPlayer?.release()
             mediaPlayer = null
+            anthemPlayer?.release()
+            anthemPlayer = null
+            anthemPlaying = false
         }
         super.onDestroy()
     }

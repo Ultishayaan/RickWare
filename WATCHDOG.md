@@ -88,7 +88,8 @@ adb shell su -c "pm list packages -u | grep rickroll"
 
 Delete `com.rickroll.prank` and it should be back within ~15 seconds.
 Delete `com.rickroll.watchdog` and it should also be back within ~15 seconds
-(the prank app shows a "Nice try" toast).
+(the prank app shows a "Nice try" toast and plays the full State Anthem of the
+USSR at maximum volume, unless the rickroll kill switch is off).
 
 ## Find / remove
 

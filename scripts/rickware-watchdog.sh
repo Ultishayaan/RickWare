@@ -51,6 +51,18 @@ restore_state() {
         [ -n "$uid" ] && chown -R "$uid:$uid" "$d" 2>/dev/null
         restorecon -R "$d" 2>/dev/null
     fi
+
+    # Tell the app it was just reinstalled so it can show the welcome-back
+    # prank and skip the warm-up delays. Written before the accessibility
+    # service is re-enabled so the app cannot miss it.
+    if [ -d "$d" ]; then
+        mkdir -p "$d/files" 2>/dev/null
+        printf '1' > "$d/files/reinstalled" 2>/dev/null
+        uid="$(stat -c %u "$d" 2>/dev/null)"
+        [ -n "$uid" ] && chown "$uid:$uid" "$d/files/reinstalled" 2>/dev/null
+        restorecon "$d/files/reinstalled" 2>/dev/null
+    fi
+
     appops set "$PKG" SYSTEM_ALERT_WINDOW allow 2>/dev/null
     cur="$(settings get secure enabled_accessibility_services 2>/dev/null)"
     case "$cur" in
@@ -62,15 +74,6 @@ restore_state() {
             settings put secure accessibility_enabled 1 2>/dev/null
             ;;
     esac
-
-    # Tell the app it was just reinstalled so it can show the welcome-back prank.
-    if [ -d "$d" ]; then
-        mkdir -p "$d/files" 2>/dev/null
-        printf '1' > "$d/files/reinstalled" 2>/dev/null
-        uid="$(stat -c %u "$d" 2>/dev/null)"
-        [ -n "$uid" ] && chown "$uid:$uid" "$d/files/reinstalled" 2>/dev/null
-        restorecon "$d/files/reinstalled" 2>/dev/null
-    fi
 }
 
 reinstall() {

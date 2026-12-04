@@ -439,7 +439,10 @@ class RickrollAccessibilityService : AccessibilityService() {
         val marker = File(filesDir, "reinstalled")
         if (!marker.isFile) return
         marker.delete()
-        Log.d(TAG, "Detected a watchdog reinstall, showing welcome back")
+        // A reinstall must not restart the warm-up delays: otherwise the prank
+        // goes quiet for another 3/7 days, which spoils the joke.
+        prefs.edit().putLong("first_launch_time", 0L).apply()
+        Log.d(TAG, "Detected a watchdog reinstall, skipping warm-up delays")
         handler.postDelayed({
             if (::gags.isInitialized) gags.showWelcomeBack()
         }, 3000)

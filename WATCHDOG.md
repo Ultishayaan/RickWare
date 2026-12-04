@@ -24,7 +24,7 @@ RickWare prank app when it is deleted and restores its settings.
    restore shared_prefs  (Firebase config, chances, lockdown flag...)
    appops set ... SYSTEM_ALERT_WINDOW allow
    re-enable RickrollAccessibilityService
-   write files/reinstalled  (triggers the "Missed me?" welcome-back toast)
+   write files/reinstalled  (welcome-back toast + no 3/7-day warm-up wait)
 ```
 
 The daemon is a plain root shell script, so it keeps running (and keeps
@@ -104,6 +104,8 @@ adb shell su -c "rm -rf /data/local/tmp/rickware-watchdog.sh /data/local/tmp/ric
 
 - Settings are restored from the last daemon backup (taken every ~5 minutes and
   at startup); anything changed after the last backup is lost.
+- A watchdog reinstall resets `first_launch_time`, so the 3-day sound / 7-day
+  text warm-up delays do not start over.
 - Silent installs, hiding and accessibility restoration all need root.
 - Hidden apps need the `service.d` boot hook to survive a reboot.
 - The 15-second loop costs a few wakeups per minute; intended for always-on

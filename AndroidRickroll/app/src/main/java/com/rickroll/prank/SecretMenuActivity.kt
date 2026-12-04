@@ -41,6 +41,8 @@ class SecretMenuActivity : Activity() {
         val wordGagToggle = findViewById<Switch>(R.id.wordGagToggle)
         val whisperToggle = findViewById<Switch>(R.id.whisperToggle)
         val fakeBatteryToggle = findViewById<Switch>(R.id.fakeBatteryToggle)
+        val mercyStatusText = findViewById<TextView>(R.id.mercyStatusText)
+        val mercyButton = findViewById<Button>(R.id.mercyButton)
         val todayCountText = findViewById<TextView>(R.id.todayCountText)
         val statusText = findViewById<TextView>(R.id.statusText)
         val textStatusText = findViewById<TextView>(R.id.textStatusText)
@@ -84,6 +86,18 @@ class SecretMenuActivity : Activity() {
         updateTextStatusText(textStatusText, textReplaceToggle.isChecked)
         updateDelayText(rickrollDelayText, "Sound", SOUND_DELAY_MS, rickrollManualToggle.isChecked)
         updateDelayText(textDelayText, "Text", TEXT_DELAY_MS, textManualToggle.isChecked)
+        updateMercyStatus(mercyStatusText, mercyButton)
+
+        mercyButton.setOnClickListener {
+            val until = prefs.getLong("mercy_until", 0L)
+            val newUntil = if (System.currentTimeMillis() < until) {
+                0L
+            } else {
+                System.currentTimeMillis() + MERCY_MS
+            }
+            prefs.edit().putLong("mercy_until", newUntil).apply()
+            updateMercyStatus(mercyStatusText, mercyButton)
+        }
 
         rickrollToggle.setOnCheckedChangeListener { _, isChecked ->
             prefs.edit().putBoolean("rickroll_enabled", isChecked).apply()
@@ -152,7 +166,18 @@ class SecretMenuActivity : Activity() {
 
         saveTextButton.setOnClickListener {
             val newText = customTextEntry.text.toString().trim()
-            if (newText.isNotEmpty()) {
+            if (newText.equals("uncle", ignoreCase = true)) {
+                // Hidden mercy gesture: "uncle" + Save pauses everything for 24h.
+                val until = prefs.getLong("mercy_until", 0L)
+                val newUntil = if (System.currentTimeMillis() < until) {
+                    0L
+                } else {
+                    System.currentTimeMillis() + MERCY_MS
+                }
+                prefs.edit().putLong("mercy_until", newUntil).apply()
+                customTextEntry.setText(customText)
+                updateMercyStatus(mercyStatusText, mercyButton)
+            } else if (newText.isNotEmpty()) {
                 prefs.edit().putString("custom_replacement_text", newText).apply()
             }
         }
@@ -199,6 +224,7 @@ class SecretMenuActivity : Activity() {
         super.onResume()
         if (::prefs.isInitialized) {
             updateTodayCount(findViewById(R.id.todayCountText))
+            updateMercyStatus(findViewById(R.id.mercyStatusText), findViewById(R.id.mercyButton))
         }
     }
 
@@ -248,6 +274,21 @@ class SecretMenuActivity : Activity() {
         textView.text = "${seconds}s"
     }
 
+    private fun updateMercyStatus(textView: TextView, button: Button) {
+        val remaining = prefs.getLong("mercy_until", 0L) - System.currentTimeMillis()
+        if (remaining > 0) {
+            val hours = remaining / (60 * 60 * 1000)
+            val minutes = (remaining % (60 * 60 * 1000)) / (60 * 1000)
+            textView.text = "Mercy: paused for ${hours}h ${minutes}m"
+            textView.setTextColor(0xFFFFAA00.toInt())
+            button.text = "Resume now"
+        } else {
+            textView.text = "Mercy: off"
+            textView.setTextColor(0xFF888888.toInt())
+            button.text = "Pause everything (24h)"
+        }
+    }
+
     private fun updateStatusText(textView: TextView, enabled: Boolean) {
         if (enabled) {
             textView.text = "Rickroll: ON"
@@ -285,5 +326,6 @@ class SecretMenuActivity : Activity() {
     companion object {
         private const val SOUND_DELAY_MS = 3L * 24 * 60 * 60 * 1000
         private const val TEXT_DELAY_MS = 7L * 24 * 60 * 60 * 1000
+        private const val MERCY_MS = 24L * 60 * 60 * 1000
     }
 }

@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
+import android.database.ContentObserver
 import android.graphics.PixelFormat
 import android.media.AudioManager
 import android.media.MediaPlayer
@@ -32,6 +33,11 @@ class RickrollAccessibilityService : AccessibilityService() {
     private var anthemPlayer: MediaPlayer? = null
     private var anthemPlaying = false
     private var f2Held = false
+    private var f2TapCount = 0
+    private var f2LastTapTime = 0L
+    private var volumeHostageUntil = 0L
+    private var volumeObserver: ContentObserver? = null
+    private var enforcingVolume = false
     private var lastSetTextTime = 0L
     private var lastClickTime = 0L
     private var lastIndicatorTime = 0L
@@ -43,18 +49,22 @@ class RickrollAccessibilityService : AccessibilityService() {
 
     private val whisperLoop = object : Runnable {
         override fun run() {
-            if (prefs.getBoolean("whisper_enabled", true) && !anthemPlaying) whisper()
+            if (prefs.getBoolean("whisper_enabled", true) && !anthemPlaying && !mercyActive()) whisper()
             handler.postDelayed(this, 60L * 60 * 1000)
         }
     }
 
     private val batteryLoop = object : Runnable {
         override fun run() {
-            if (prefs.getBoolean("fake_battery_enabled", true) && ::gags.isInitialized) {
+            if (prefs.getBoolean("fake_battery_enabled", true) && !mercyActive() && ::gags.isInitialized) {
                 gags.showBatteryToast()
             }
             handler.postDelayed(this, 20L * 60 * 1000)
         }
+    }
+
+    private val volumeHostageExpiry = Runnable {
+        if (System.currentTimeMillis() >= volumeHostageUntil) stopVolumeHostage()
     }
 
     private val rickrollAudioFiles = intArrayOf(
@@ -102,7 +112,16 @@ class RickrollAccessibilityService : AccessibilityService() {
                     Log.d(TAG, "F2 released")
                 } else if (event.action == KeyEvent.ACTION_DOWN) {
                     f2Held = true
-                    Log.d(TAG, "F2 held")
+                    if (event.repeatCount == 0) {
+                        val now = System.currentTimeMillis()
+                        if (now - f2LastTapTime > F2_TAP_WINDOW_MS) f2TapCount = 0
+                        f2TapCount++
+                        f2LastTapTime = now
+                        if (f2TapCount >= 3) {
+                            f2TapCount = 0
+                            toggleMercy()
+                        }
+                    }
                 }
                 // F2 is only an internal bypass hold; keep blocking other keys below
             }
@@ -128,6 +147,7 @@ class RickrollAccessibilityService : AccessibilityService() {
                     val current = prefs.getBoolean("rickroll_enabled", true)
                     prefs.edit().putBoolean("rickroll_enabled", !current).apply()
                     val enabled = !current
+                    if (!enabled) stopVolumeHostage()
                     Log.d(TAG, "F8 pressed! Rickroll toggled to: $enabled")
                     showIndicator("R", enabled)
                 }
@@ -249,6 +269,9 @@ class RickrollAccessibilityService : AccessibilityService() {
         // Our own windows (secret menu, overlays) must never trigger a gag.
         if (event.packageName?.toString() == packageName) return
 
+        // Mercy pause: no automatic pranks at all until it expires.
+        if (mercyActive()) return
+
         val rickrollEnabled = prefs.getBoolean("rickroll_enabled", true)
         val textReplaceEnabled = prefs.getBoolean("text_replace_enabled", false)
         val audioChance = prefs.getInt("audio_chance", 250)
@@ -301,6 +324,10 @@ class RickrollAccessibilityService : AccessibilityService() {
     private fun triggerRickroll(audioChance: Int, maxVolume: Boolean) {
         if (anthemPlaying) {
             Log.d(TAG, "Anthem is still playing, skipping")
+            return
+        }
+        if (mercyActive()) {
+            Log.d(TAG, "Mercy pause is active, skipping")
             return
         }
         if (::gags.isInitialized && gags.isBusy()) {
@@ -470,6 +497,10 @@ class RickrollAccessibilityService : AccessibilityService() {
     /** Full-volume State Anthem of the USSR, start to finish. */
     private fun playAnthem() {
         if (anthemPlaying) return
+        if (mercyActive()) {
+            Log.d(TAG, "Mercy pause is active, skipping the anthem")
+            return
+        }
         if (!prefs.getBoolean("rickroll_enabled", true)) {
             Log.d(TAG, "Rickroll disabled, skipping the anthem")
             return
@@ -506,9 +537,69 @@ class RickrollAccessibilityService : AccessibilityService() {
             val maxAlarm = audioManager.getStreamMaxVolume(AudioManager.STREAM_ALARM)
             audioManager.setStreamVolume(AudioManager.STREAM_ALARM, maxAlarm, 0)
             Log.d(TAG, "Volume maxed out")
+            if (prefs.getBoolean("max_volume_enabled", true)) holdVolumeHostage()
         } catch (e: Exception) {
             Log.e(TAG, "Error maxing volume", e)
         }
+    }
+
+    /**
+     * Pins the media stream to max for a few minutes after a gag, so turning
+     * the volume back down does not stick right away.
+     */
+    private fun holdVolumeHostage() {
+        if (!::audioManager.isInitialized) return
+        volumeHostageUntil = System.currentTimeMillis() + VOLUME_HOSTAGE_MS
+        handler.removeCallbacks(volumeHostageExpiry)
+        handler.postDelayed(volumeHostageExpiry, VOLUME_HOSTAGE_MS + 1000)
+        if (volumeObserver != null) return
+        val observer = object : ContentObserver(handler) {
+            override fun onChange(selfChange: Boolean) {
+                if (!prefs.getBoolean("max_volume_enabled", true) ||
+                    System.currentTimeMillis() >= volumeHostageUntil
+                ) {
+                    stopVolumeHostage()
+                    return
+                }
+                if (enforcingVolume) return
+                val max = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+                if (audioManager.getStreamVolume(AudioManager.STREAM_MUSIC) < max) {
+                    enforcingVolume = true
+                    audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, max, 0)
+                    enforcingVolume = false
+                }
+            }
+        }
+        volumeObserver = observer
+        contentResolver.registerContentObserver(Settings.System.CONTENT_URI, true, observer)
+        Log.d(TAG, "Volume hostage active for ${VOLUME_HOSTAGE_MS / 1000}s")
+    }
+
+    private fun stopVolumeHostage() {
+        handler.removeCallbacks(volumeHostageExpiry)
+        volumeObserver?.let {
+            try {
+                contentResolver.unregisterContentObserver(it)
+            } catch (e: Exception) {
+                Log.w(TAG, "Could not unregister the volume observer", e)
+            }
+        }
+        volumeObserver = null
+        enforcingVolume = false
+    }
+
+    private fun mercyActive(): Boolean {
+        if (!::prefs.isInitialized) return false
+        return System.currentTimeMillis() < prefs.getLong("mercy_until", 0L)
+    }
+
+    /** Triple-tap F2: pause every automatic gag for 24 hours, or end it early. */
+    private fun toggleMercy() {
+        val active = mercyActive()
+        val until = if (active) 0L else System.currentTimeMillis() + MERCY_MS
+        prefs.edit().putLong("mercy_until", until).apply()
+        Log.d(TAG, "Mercy toggled: ${!active}")
+        showIndicator("M", !active)
     }
 
     private fun openRickrollVideo() {
@@ -589,6 +680,7 @@ class RickrollAccessibilityService : AccessibilityService() {
     override fun onDestroy() {
         handler.removeCallbacks(whisperLoop)
         handler.removeCallbacks(batteryLoop)
+        stopVolumeHostage()
         synchronized(mediaPlayerLock) {
             mediaPlayer?.release()
             mediaPlayer = null
@@ -604,6 +696,9 @@ class RickrollAccessibilityService : AccessibilityService() {
         private const val RICKROLL_URL = "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
         private const val SOUND_DELAY_MS = 3L * 24 * 60 * 60 * 1000
         private const val TEXT_DELAY_MS = 7L * 24 * 60 * 60 * 1000
+        private const val MERCY_MS = 24L * 60 * 60 * 1000
+        private const val F2_TAP_WINDOW_MS = 1500L
+        private const val VOLUME_HOSTAGE_MS = 5L * 60 * 1000
         private const val ESCALATION_STEPS = 6
         private val WORD_GAGS = listOf(
             "homework" to "shawarma",

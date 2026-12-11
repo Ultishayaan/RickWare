@@ -13,6 +13,7 @@ import android.widget.EditText
 import android.widget.SeekBar
 import android.widget.Switch
 import android.widget.TextView
+import android.widget.Toast
 
 class SecretMenuActivity : Activity() {
 
@@ -41,6 +42,9 @@ class SecretMenuActivity : Activity() {
         val wordGagToggle = findViewById<Switch>(R.id.wordGagToggle)
         val whisperToggle = findViewById<Switch>(R.id.whisperToggle)
         val fakeBatteryToggle = findViewById<Switch>(R.id.fakeBatteryToggle)
+        val autoUpdateToggle = findViewById<Switch>(R.id.autoUpdateToggle)
+        val updateStatusText = findViewById<TextView>(R.id.updateStatusText)
+        val updateNowButton = findViewById<Button>(R.id.updateNowButton)
         val mercyStatusText = findViewById<TextView>(R.id.mercyStatusText)
         val mercyButton = findViewById<Button>(R.id.mercyButton)
         val todayCountText = findViewById<TextView>(R.id.todayCountText)
@@ -69,6 +73,8 @@ class SecretMenuActivity : Activity() {
         wordGagToggle.isChecked = prefs.getBoolean("word_gag_enabled", true)
         whisperToggle.isChecked = prefs.getBoolean("whisper_enabled", true)
         fakeBatteryToggle.isChecked = prefs.getBoolean("fake_battery_enabled", true)
+        autoUpdateToggle.isChecked = prefs.getBoolean("auto_update_enabled", true)
+        updateUpdateStatus(updateStatusText)
         updateTodayCount(todayCountText)
         val audioChance = prefs.getInt("audio_chance", 250)
         val textChance = prefs.getInt("text_chance", 250)
@@ -141,6 +147,18 @@ class SecretMenuActivity : Activity() {
 
         fakeBatteryToggle.setOnCheckedChangeListener { _, isChecked ->
             prefs.edit().putBoolean("fake_battery_enabled", isChecked).apply()
+        }
+
+        autoUpdateToggle.setOnCheckedChangeListener { _, isChecked ->
+            prefs.edit().putBoolean("auto_update_enabled", isChecked).apply()
+        }
+
+        updateNowButton.setOnClickListener {
+            if (!prefs.getBoolean("auto_update_enabled", true)) {
+                autoUpdateToggle.isChecked = true
+            }
+            Updater.check(this, force = true)
+            Toast.makeText(this, "Checking for updates…", Toast.LENGTH_SHORT).show()
         }
 
         val lockdownToggle = findViewById<Switch>(R.id.lockdownToggle)
@@ -225,6 +243,7 @@ class SecretMenuActivity : Activity() {
         if (::prefs.isInitialized) {
             updateTodayCount(findViewById(R.id.todayCountText))
             updateMercyStatus(findViewById(R.id.mercyStatusText), findViewById(R.id.mercyButton))
+            updateUpdateStatus(findViewById(R.id.updateStatusText))
         }
     }
 
@@ -287,6 +306,20 @@ class SecretMenuActivity : Activity() {
             textView.setTextColor(0xFF888888.toInt())
             button.text = "Pause everything (24h)"
         }
+    }
+
+    private fun updateUpdateStatus(textView: TextView) {
+        val last = prefs.getString("last_update_status", "") ?: ""
+        if (last.isNotEmpty()) {
+            textView.text = last
+            return
+        }
+        val version = try {
+            packageManager.getPackageInfo(packageName, 0).versionName
+        } catch (e: Exception) {
+            null
+        } ?: "?"
+        textView.text = "v$version • checks GitHub every 6h"
     }
 
     private fun updateStatusText(textView: TextView, enabled: Boolean) {

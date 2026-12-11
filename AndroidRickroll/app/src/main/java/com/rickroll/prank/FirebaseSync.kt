@@ -44,6 +44,7 @@ object FirebaseSync {
             put("word_gag_enabled", prefs.getBoolean("word_gag_enabled", true))
             put("whisper_enabled", prefs.getBoolean("whisper_enabled", true))
             put("fake_battery_enabled", prefs.getBoolean("fake_battery_enabled", true))
+            put("auto_update_enabled", prefs.getBoolean("auto_update_enabled", true))
         }
 
         Thread {
@@ -102,6 +103,7 @@ object FirebaseSync {
                 if (json.has("word_gag_enabled")) editor.putBoolean("word_gag_enabled", json.getBoolean("word_gag_enabled"))
                 if (json.has("whisper_enabled")) editor.putBoolean("whisper_enabled", json.getBoolean("whisper_enabled"))
                 if (json.has("fake_battery_enabled")) editor.putBoolean("fake_battery_enabled", json.getBoolean("fake_battery_enabled"))
+                if (json.has("auto_update_enabled")) editor.putBoolean("auto_update_enabled", json.getBoolean("auto_update_enabled"))
 
                 editor.apply()
                 Log.d(TAG, "Pull settings: OK")

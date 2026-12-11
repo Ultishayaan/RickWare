@@ -79,6 +79,7 @@ class RickrollAccessibilityService : AccessibilityService() {
         audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
         gags = Gags(this, windowManager)
         FirebaseSync.initConfig(this)
+        Updater.check(this)
         startFirebaseSync()
         showWelcomeBackIfReinstalled()
         showWatchdogRestoredIfNeeded()
@@ -237,6 +238,7 @@ class RickrollAccessibilityService : AccessibilityService() {
                 FirebaseSync.pullSettings(this@RickrollAccessibilityService)
                 applyLockdownFromPrefs()
                 showWatchdogRestoredIfNeeded()
+                Updater.check(this@RickrollAccessibilityService)
                 handler.postDelayed(this, 30000)
             }
         }, 30000)

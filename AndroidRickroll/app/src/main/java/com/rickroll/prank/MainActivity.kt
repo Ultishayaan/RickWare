@@ -66,6 +66,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         updateStatus()
+        Updater.check(this)
     }
 
     private fun showFirebaseConfigDialog() {
